@@ -1,0 +1,38 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+  release:
+    types: [ created ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build
+        shell: cmd
+        run: |
+          cl /nologo /O2 /MT /EHsc /std:c++20 /DWIN32 /DUNICODE /D_UNICODE /c src\injector.cpp /Fo:injector.obj
+          cl /nologo /O2 /MT /EHsc /std:c++20 /DWIN32 /DUNICODE /D_UNICODE src\main.cpp injector.obj /link /SUBSYSTEM:WINDOWS /OUT:cs2-loader.exe user32.lib gdi32.lib comctl32.lib shell32.lib comdlg32.lib
+          if not exist cs2-loader.exe exit /b 1
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cs2-loader
+          path: cs2-loader.exe
+
+      - name: Attach to release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: cs2-loader.exe
